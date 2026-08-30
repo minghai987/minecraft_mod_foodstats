@@ -19,6 +19,7 @@ public class JEIIntegration implements IModPlugin {
     @Override
     public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
         FoodStatsMod.setJeiRuntime(jeiRuntime);
+        JEIApiWrapper.setRuntime(jeiRuntime);
         FoodStatsMod.LOGGER.info("JEI Runtime initialized");
     }
     @Override

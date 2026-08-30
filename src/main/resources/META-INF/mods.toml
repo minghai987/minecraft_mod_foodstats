@@ -4,10 +4,10 @@ license = "CC BY-NC-SA 4.0"    # 必填，协议名称
 
 [[mods]]                      # 仅保留一个 mods 块
 modId = "foodstats"           # 必填，模组ID
-version = "2.3.0"             # 必填，版本号
+version = "3.0.0"             # 必填，版本号
 displayName = "FoodStats"        
 description = "Reward players for consuming a variety of different foods "  
-authors = "溟海"              # 可选，作者
+authors = "溟海(ming_hai)"              # 可选，作者
 logoFile = "logo.png"         # 可选，图标文件
 
 # 依赖项配置（修复语法）

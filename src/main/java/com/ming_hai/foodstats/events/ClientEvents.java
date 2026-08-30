@@ -10,6 +10,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
+import com.ming_hai.foodstats.compat.TavernDrinkCompat;
+import net.minecraft.world.food.FoodProperties;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -26,7 +29,10 @@ public class ClientEvents {
         ItemStack stack = event.getItemStack();
         Item item = stack.getItem();
         
-        if (item.getFoodProperties() == null) return;
+        // 普通食物，或可计数酒馆酒，才显示食用状态
+        FoodProperties foodProperties = item.getFoodProperties();
+        boolean recordable = foodProperties != null || TavernDrinkCompat.isCountableDrink(item);
+        if (!recordable) return;
         if (event.getEntity() == null || !event.getEntity().level().isClientSide) return;
 
         // 确保玩家实体存在
@@ -35,10 +41,9 @@ public class ClientEvents {
         ResourceLocation foodId = ForgeRegistries.ITEMS.getKey(item);
         if (foodId == null) return;
 
-        // 检查黑名单
-        List<? extends String> blacklist = Config.FOOD_BLACKLIST.get();
-        if (blacklist.contains(foodId.toString())) {
-        event.getToolTip().add(Component.literal("该食物不足以提升你的力量").withStyle(ChatFormatting.DARK_GRAY));
+        // 检查黑名单/白名单（使用同步感知的判断，服务器配置实时生效）
+        if (!Config.isFoodAllowed(foodId.toString())) {
+            event.getToolTip().add(Component.literal("该食物不足以提升你的力量").withStyle(ChatFormatting.DARK_GRAY));
             return; // 跳过其他提示
         }
         
@@ -57,5 +62,12 @@ public class ClientEvents {
                 }
             });
         }
+    }
+
+    @OnlyIn(Dist.CLIENT)
+    @SubscribeEvent
+    public static void onClientLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        // 断开服务器后清除同步快照，回退到本地配置
+        Config.clearSyncedValues();
     }
 }

@@ -3,6 +3,8 @@ package com.ming_hai.foodstats.client.screens;
 import com.ming_hai.foodstats.FoodStatsMod;
 import com.ming_hai.foodstats.capability.IPlayerStats;
 import com.ming_hai.foodstats.config.Config;
+import com.ming_hai.foodstats.compat.TavernDrinkCompat;
+import com.ming_hai.foodstats.compat.jei.JEIApiWrapper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -57,7 +59,7 @@ public class FoodGuideScreen extends Screen {
     }
 
    private void initFoodLists() {
-    List<? extends String> blacklist = Config.FOOD_BLACKLIST.get();
+    // 使用同步感知的黑名单过滤（服务器配置实时生效）
 
     // 确保 ForgeRegistries 已初始化
     if (ForgeRegistries.ITEMS == null) {
@@ -70,10 +72,10 @@ public class FoodGuideScreen extends Screen {
     // 确保获取所有食物（包括模组添加的）
     allFoods = ForgeRegistries.ITEMS.getValues().stream()
         .filter(Objects::nonNull)
-        .filter(item -> item.getFoodProperties() != null)
+        .filter(TavernDrinkCompat::isGuideListedItem)
         .map(ForgeRegistries.ITEMS::getKey)
         .filter(Objects::nonNull)
-        .filter(foodId -> !blacklist.contains(foodId.toString())) // 应用黑名单
+        .filter(foodId -> Config.isFoodAllowed(foodId.toString())) // 应用黑名单+白名单
         .sorted(Comparator.comparing(ResourceLocation::toString))
         .collect(Collectors.toList());
 
@@ -160,13 +162,13 @@ private void renderStatsPage(GuiGraphics guiGraphics, int baseX, int baseY) {
     int healthBonus = stats.getHealthBonus();
     int armorBonus = stats.getArmorBonus();
     int attackBonus = stats.getAttackBonus();
-    int healthMax = Config.HEALTH_MAX.get();
-    int armorMax = Config.ARMOR_MAX.get();
-    int attackMax = Config.ATTACK_MAX.get();
+    int healthMax = Config.getHealthMax();
+    int armorMax = Config.getArmorMax();
+    int attackMax = Config.getAttackMax();
     
     // 获取阈值信息
-    int baseThreshold = Config.THRESHOLD.get();
-    int thresholdIncrease = Config.THRESHOLD_INCREASE.get();
+    int baseThreshold = Config.getThreshold();
+    int thresholdIncrease = Config.getThresholdIncrease();
 
 
    int currentSaturation = stats.getCurrentSaturation();
@@ -178,19 +180,19 @@ private void renderStatsPage(GuiGraphics guiGraphics, int baseX, int baseY) {
     int column2X = baseX + 120;
 
     String healthText = healthMax > 0 ? 
-            "血量: +" + String.format("%.1f", Config.HEALTH_BONUS.get() * healthBonus) + 
-            "/" + String.format("%.1f", Config.HEALTH_BONUS.get() * healthMax) :
-            "血量: +" + String.format("%.1f", Config.HEALTH_BONUS.get() * healthBonus);
+            "血量: +" + String.format("%.1f", Config.getHealthBonusValue() * healthBonus) + 
+            "/" + String.format("%.1f", Config.getHealthBonusValue() * healthMax) :
+            "血量: +" + String.format("%.1f", Config.getHealthBonusValue() * healthBonus);
         
         String armorText = armorMax > 0 ? 
-            "护甲: +" + String.format("%.1f", Config.ARMOR_BONUS.get() * armorBonus) + 
-            "/" + String.format("%.1f", Config.ARMOR_BONUS.get() * armorMax) :
-            "护甲: +" + String.format("%.1f", Config.ARMOR_BONUS.get() * armorBonus);
+            "护甲: +" + String.format("%.1f", Config.getArmorBonusValue() * armorBonus) + 
+            "/" + String.format("%.1f", Config.getArmorBonusValue() * armorMax) :
+            "护甲: +" + String.format("%.1f", Config.getArmorBonusValue() * armorBonus);
         
         String attackText = attackMax > 0 ? 
-            "攻击: +" + String.format("%.1f", Config.ATTACK_BONUS.get() * attackBonus) + 
-            "/" + String.format("%.1f", Config.ATTACK_BONUS.get() * attackMax) :
-            "攻击: +" + String.format("%.1f", Config.ATTACK_BONUS.get() * attackBonus);
+            "攻击: +" + String.format("%.1f", Config.getAttackBonusValue() * attackBonus) + 
+            "/" + String.format("%.1f", Config.getAttackBonusValue() * attackMax) :
+            "攻击: +" + String.format("%.1f", Config.getAttackBonusValue() * attackBonus);
 
 
     // 绘制基本信息
@@ -401,38 +403,14 @@ private void prevPage() {
     }
 
    private void showRecipes(ItemStack stack) {
-    if (!FoodStatsMod.JEI_LOADED || FoodStatsMod.jeiRuntime == null) {
+    if (!JEIApiWrapper.isAvailable()) {
         Player player = Minecraft.getInstance().player;
         if (player != null) {
             player.displayClientMessage(Component.literal("JEI 未安装或未加载"), false);
         }
         return;
     }
-
-    try {
-        // 动态获取 JEI 运行时和类
-        Object jeiRuntime = FoodStatsMod.jeiRuntime;
-        Class<?> runtimeClass = Class.forName("mezz.jei.api.runtime.IJeiRuntime");
-        Class<?> focusFactoryClass = Class.forName("mezz.jei.api.recipe.IFocusFactory");
-        Class<?> ingredientTypeClass = Class.forName("mezz.jei.api.ingredients.IIngredientType");
-        Class<?> vanillaTypesClass = Class.forName("mezz.jei.api.constants.VanillaTypes");
-        Class<?> roleClass = Class.forName("mezz.jei.api.recipe.RecipeIngredientRole");
-
-        // 动态调用 JEI API
-        Object focusFactory = runtimeClass.getMethod("getJeiHelpers").invoke(jeiRuntime);
-        focusFactory = focusFactoryClass.getMethod("getFocusFactory").invoke(focusFactory);
-        
-        Object itemStackType = vanillaTypesClass.getField("ITEM_STACK").get(null);
-        Object roleOutput = Enum.valueOf((Class<Enum>) roleClass, "OUTPUT");
-        
-        Object focus = focusFactoryClass.getMethod("createFocus", roleClass, ingredientTypeClass, Object.class)
-                .invoke(focusFactory, roleOutput, itemStackType, stack);
-        
-        Object recipesGui = runtimeClass.getMethod("getRecipesGui").invoke(jeiRuntime);
-        recipesGui.getClass().getMethod("show", focus.getClass()).invoke(recipesGui, focus);
-    } catch (Exception e) {
-        FoodStatsMod.LOGGER.error("JEI 配方显示错误: ", e);
-    }
+    JEIApiWrapper.showRecipes(stack);
 }
 }
 

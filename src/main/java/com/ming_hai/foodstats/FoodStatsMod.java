@@ -27,6 +27,7 @@ import net.minecraft.core.Direction;
 import net.minecraftforge.common.capabilities.RegisterCapabilitiesEvent;
 import net.minecraftforge.network.PacketDistributor;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.MinecraftServer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -103,6 +104,11 @@ public class FoodStatsMod {
                 (msg, buf) -> msg.encode(buf),
                 RequestResyncPacket::new,
                 RequestResyncPacket::handle);
+
+        CHANNEL.registerMessage(2, ConfigSyncPacket.class,
+                ConfigSyncPacket::encode,
+                ConfigSyncPacket::decode,
+                ConfigSyncPacket::handle);
     }
 
     private void registerCapabilities(RegisterCapabilitiesEvent event) {
@@ -140,6 +146,19 @@ public class FoodStatsMod {
     }
 
    // 在 FoodStatsMod.java 中修改
+public static IPlayerStats getPlayerStats(Player player) {
+        return player.getCapability(PLAYER_STATS).orElse(null);
+    }
+
+    // 服务器配置同步到所有客户端
+    public static void syncConfigToAll(MinecraftServer server) {
+        if (server == null) return;
+        ConfigSyncPacket packet = new ConfigSyncPacket(Config.createSyncTag());
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet);
+        }
+    }
+
 public static void syncStats(Player player, IPlayerStats stats) {
     if (player instanceof ServerPlayer serverPlayer) {
         serverPlayer.server.execute(() -> {
