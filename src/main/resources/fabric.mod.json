@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "foodstats",
+  "version": "${version}",
+  "name": "食物增强",
+  "description": "Eat different foods to accumulate saturation and gain permanent bonuses to max health, armor, and attack damage. Features three bonus modes, food whitelist/blacklist, in-game Cloth Config menu, and JEI recipe lookup.",
+  "authors": ["ming_hai", "QF"],
+  "contact": {},
+  "license": "CC BY-NC-SA 4.0",
+  "icon": "assets/foodstats/textures/item/food_guide.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.ming_hai.foodstats.FoodStatsMod"],
+    "client": ["com.ming_hai.foodstats.client.ClientInit"],
+    "modmenu": ["com.ming_hai.foodstats.client.ModMenuIntegration"]
+  },
+  "mixins": ["foodstats.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "fabric-api": "*",
+    "minecraft": "~1.21.1",
+    "java": ">=21"
+  },
+  "suggests": {
+    "cloth-config": "*",
+    "jei": "*",
+    "modmenu": "*"
+  }
+}
